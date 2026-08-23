@@ -1,0 +1,18 @@
+data:
+  raw_dir: "research/data/raw"
+  processed_dir: "research/data/processed"
+  metadata_dir: "research/data/metadata"
+  auto_adjust: true
+  use_cache: true
+  cache_format: "csv"
+  max_cache_age_days: 1
+  date_alignment:
+    fill_method: "ffill"
+    max_consecutive_na: 5
+    inception_padding: "nan" # pre-inception dates remain NaN
+  columns:
+    - "Open"
+    - "High"
+    - "Low"
+    - "Close"
+    - "Volume"

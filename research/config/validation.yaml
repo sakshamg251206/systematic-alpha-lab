@@ -1,0 +1,12 @@
+validation:
+  data_quality:
+    check_zero_prices: true
+    check_negative_prices: true
+    max_missing_post_inception_pct: 0.02 # Max 2% missing data allowed after asset inception
+    max_consecutive_missing_days: 5
+    jump_threshold_pct: 0.25 # Flag daily return > 25% as potential data error
+    min_volume_threshold: 0
+  performance_validation:
+    min_sharpe_ratio: 0.5
+    max_drawdown_limit: 0.35
+    max_turnover_annualized: 12.0

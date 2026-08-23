@@ -1,0 +1,201 @@
+{
+  "timestamp_utc": "2026-08-23T10:59:17.187310+00:00",
+  "source": "Yahoo Finance (yfinance API)",
+  "universe_name": "15 ETF Systematic Quant Lab",
+  "universe_start_date": "2006-01-03",
+  "total_universe_trading_days": 5191,
+  "date_range": {
+    "start": "2006-01-03",
+    "end": "2026-08-21"
+  },
+  "environment": {
+    "python_version": "3.13.9",
+    "pandas_version": "3.0.5",
+    "yfinance_version": "1.6.0"
+  },
+  "tickers_count": 15,
+  "tickers": [
+    "SPY",
+    "QQQ",
+    "IWM",
+    "EFA",
+    "EEM",
+    "SHY",
+    "IEF",
+    "TLT",
+    "TIP",
+    "LQD",
+    "HYG",
+    "DBC",
+    "GLD",
+    "BIL",
+    "SHV"
+  ],
+  "ticker_provenance": {
+    "SPY": {
+      "inception_date": "2006-01-03",
+      "raw_cache_file": "SPY.csv",
+      "sha256_hash": "cdfa596d930b30015e199bd36c65f141bb5d8db83fe62b9e5a9d6693f30d8110",
+      "total_raw_rows": 5191,
+      "first_raw_date": "2006-01-03",
+      "last_raw_date": "2026-08-21",
+      "valid_bars_post_inception": 5191,
+      "missing_bars_post_inception": 0,
+      "missing_ratio_post_inception": 0.0
+    },
+    "QQQ": {
+      "inception_date": "2006-01-03",
+      "raw_cache_file": "QQQ.csv",
+      "sha256_hash": "34be868eafb52a8c1fd6e4fa1f69731268519ac82fdccde75267d7b2f5cd16cd",
+      "total_raw_rows": 5191,
+      "first_raw_date": "2006-01-03",
+      "last_raw_date": "2026-08-21",
+      "valid_bars_post_inception": 5191,
+      "missing_bars_post_inception": 0,
+      "missing_ratio_post_inception": 0.0
+    },
+    "IWM": {
+      "inception_date": "2006-01-03",
+      "raw_cache_file": "IWM.csv",
+      "sha256_hash": "f2e073ad4f1a8bd16ba25217b0acaebad3e862f8b8c2425223cd866d614b7b37",
+      "total_raw_rows": 5191,
+      "first_raw_date": "2006-01-03",
+      "last_raw_date": "2026-08-21",
+      "valid_bars_post_inception": 5191,
+      "missing_bars_post_inception": 0,
+      "missing_ratio_post_inception": 0.0
+    },
+    "EFA": {
+      "inception_date": "2006-01-03",
+      "raw_cache_file": "EFA.csv",
+      "sha256_hash": "df9f499d8e99464775fbd69eaebc926000ccd7e29d340f6f999530816532c067",
+      "total_raw_rows": 5191,
+      "first_raw_date": "2006-01-03",
+      "last_raw_date": "2026-08-21",
+      "valid_bars_post_inception": 5191,
+      "missing_bars_post_inception": 0,
+      "missing_ratio_post_inception": 0.0
+    },
+    "EEM": {
+      "inception_date": "2006-01-03",
+      "raw_cache_file": "EEM.csv",
+      "sha256_hash": "e1cafd7d7150f79fda206188a2396fe67ab0e63fa8970f79d00fed047eb63822",
+      "total_raw_rows": 5191,
+      "first_raw_date": "2006-01-03",
+      "last_raw_date": "2026-08-21",
+      "valid_bars_post_inception": 5191,
+      "missing_bars_post_inception": 0,
+      "missing_ratio_post_inception": 0.0
+    },
+    "SHY": {
+      "inception_date": "2006-01-03",
+      "raw_cache_file": "SHY.csv",
+      "sha256_hash": "990c647adb9bc57b74602308910406b23d3b4cccab14a5fc07da39b2536e3513",
+      "total_raw_rows": 5191,
+      "first_raw_date": "2006-01-03",
+      "last_raw_date": "2026-08-21",
+      "valid_bars_post_inception": 5191,
+      "missing_bars_post_inception": 0,
+      "missing_ratio_post_inception": 0.0
+    },
+    "IEF": {
+      "inception_date": "2006-01-03",
+      "raw_cache_file": "IEF.csv",
+      "sha256_hash": "f9fde81d4ec731935621eea66c063828c490e4f1580f0b414362bdb9d348fe7d",
+      "total_raw_rows": 5191,
+      "first_raw_date": "2006-01-03",
+      "last_raw_date": "2026-08-21",
+      "valid_bars_post_inception": 5191,
+      "missing_bars_post_inception": 0,
+      "missing_ratio_post_inception": 0.0
+    },
+    "TLT": {
+      "inception_date": "2006-01-03",
+      "raw_cache_file": "TLT.csv",
+      "sha256_hash": "c498c2a90cc89a79c2e536d538257d5a3a0e9129485df66cc2d352a6d5351367",
+      "total_raw_rows": 5191,
+      "first_raw_date": "2006-01-03",
+      "last_raw_date": "2026-08-21",
+      "valid_bars_post_inception": 5191,
+      "missing_bars_post_inception": 0,
+      "missing_ratio_post_inception": 0.0
+    },
+    "TIP": {
+      "inception_date": "2006-01-03",
+      "raw_cache_file": "TIP.csv",
+      "sha256_hash": "6e5a99ca97585728c198d98b7172a2a3fe73b2451093164e8ef4ac8f1476f784",
+      "total_raw_rows": 5191,
+      "first_raw_date": "2006-01-03",
+      "last_raw_date": "2026-08-21",
+      "valid_bars_post_inception": 5191,
+      "missing_bars_post_inception": 0,
+      "missing_ratio_post_inception": 0.0
+    },
+    "LQD": {
+      "inception_date": "2006-01-03",
+      "raw_cache_file": "LQD.csv",
+      "sha256_hash": "e245b10ce3e8e7ea887f664fb06a660507aa07a52c7243d509e276d26eb2edcd",
+      "total_raw_rows": 5191,
+      "first_raw_date": "2006-01-03",
+      "last_raw_date": "2026-08-21",
+      "valid_bars_post_inception": 5191,
+      "missing_bars_post_inception": 0,
+      "missing_ratio_post_inception": 0.0
+    },
+    "HYG": {
+      "inception_date": "2007-04-11",
+      "raw_cache_file": "HYG.csv",
+      "sha256_hash": "5ea73bf2a175ccb1d6bca5ab7a4db392eb77356adbf72774b5f2fd66708474e5",
+      "total_raw_rows": 4873,
+      "first_raw_date": "2007-04-11",
+      "last_raw_date": "2026-08-21",
+      "valid_bars_post_inception": 4873,
+      "missing_bars_post_inception": 0,
+      "missing_ratio_post_inception": 0.0
+    },
+    "DBC": {
+      "inception_date": "2006-02-06",
+      "raw_cache_file": "DBC.csv",
+      "sha256_hash": "2b29cde0361c7d2a2be2047f08b0b03abc2b8690ca2874835c50977c40b8fe31",
+      "total_raw_rows": 5168,
+      "first_raw_date": "2006-02-06",
+      "last_raw_date": "2026-08-21",
+      "valid_bars_post_inception": 5168,
+      "missing_bars_post_inception": 0,
+      "missing_ratio_post_inception": 0.0
+    },
+    "GLD": {
+      "inception_date": "2006-01-03",
+      "raw_cache_file": "GLD.csv",
+      "sha256_hash": "45a75d8ccdab0728efe8572399f0c93934f998ea85a97f9d2983d582212ec21f",
+      "total_raw_rows": 5191,
+      "first_raw_date": "2006-01-03",
+      "last_raw_date": "2026-08-21",
+      "valid_bars_post_inception": 5191,
+      "missing_bars_post_inception": 0,
+      "missing_ratio_post_inception": 0.0
+    },
+    "BIL": {
+      "inception_date": "2007-05-30",
+      "raw_cache_file": "BIL.csv",
+      "sha256_hash": "3dcae133911f78a097dc10accb6832ed4ba692499619db5b4edd1c68657e45f0",
+      "total_raw_rows": 4839,
+      "first_raw_date": "2007-05-30",
+      "last_raw_date": "2026-08-21",
+      "valid_bars_post_inception": 4839,
+      "missing_bars_post_inception": 0,
+      "missing_ratio_post_inception": 0.0
+    },
+    "SHV": {
+      "inception_date": "2007-01-11",
+      "raw_cache_file": "SHV.csv",
+      "sha256_hash": "470395d9096c87a8c682b2e2ea1f4227d6aafc2461176315518576643405c5ef",
+      "total_raw_rows": 4934,
+      "first_raw_date": "2007-01-11",
+      "last_raw_date": "2026-08-21",
+      "valid_bars_post_inception": 4934,
+      "missing_bars_post_inception": 0,
+      "missing_ratio_post_inception": 0.0
+    }
+  }
+}

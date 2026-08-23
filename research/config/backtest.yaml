@@ -1,0 +1,11 @@
+backtest:
+  initial_capital: 1000000.0
+  execution_lag: 1 # 1 day lag: signal at t executes at close t+1
+  transaction_cost_bps: 10.0 # 0.10% per transaction
+  slippage_bps: 5.0 # 0.05% estimated slippage
+  rebalance_frequency: "daily"
+  risk_free_rate: 0.02 # 2% annual risk-free rate assumption for Sharpe
+  portfolio_constraints:
+    max_leverage: 1.0
+    allow_shorting: false
+    max_position_weight: 0.25

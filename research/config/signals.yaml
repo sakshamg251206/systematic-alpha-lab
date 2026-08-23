@@ -1,0 +1,37 @@
+signals:
+  signal_1_ts_momentum:
+    name: "Time-Series Momentum"
+    enabled: true
+    lookback_days: 252
+    skip_recent_days: 21
+    volatility_lookback: 63
+    threshold: 0.0
+
+  signal_2_mean_reversion:
+    name: "RSI Mean Reversion"
+    enabled: true
+    rsi_period: 14
+    oversold: 35
+    overbought: 65
+
+  signal_3_cross_sectional_momentum:
+    name: "Cross-Sectional Momentum"
+    enabled: true
+    lookback_days: 126
+    top_quantile: 0.33
+    bottom_quantile: 0.33
+
+  signal_4_volatility_scaled_trend:
+    name: "Volatility-Scaled Trend"
+    enabled: true
+    fast_ma: 50
+    slow_ma: 200
+    target_vol: 0.12
+    vol_lookback: 63
+
+  signal_5_ma_crossover:
+    name: "Dual Moving Average Crossover"
+    enabled: true
+    fast_period: 20
+    slow_period: 100
+    signal_type: "continuous"

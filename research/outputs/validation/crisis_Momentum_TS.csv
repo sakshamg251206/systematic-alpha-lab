@@ -1,0 +1,7 @@
+crisis_event,start_date,end_date,total_return_pct,max_drawdown_pct,recovery_days
+2008-09 GFC,2008-01-01,2009-03-31,-1.66,-12.21,1
+2010 Flash Crash,2010-04-26,2010-07-02,-5.97,-7.03,49
+2015-16 China/Energy Shock,2015-08-01,2016-02-29,-4.66,-6.28,145
+2018 Q4 Fed Selloff,2018-10-01,2018-12-31,-9.88,-12.69,63
+2020 COVID Crash,2020-02-19,2020-03-23,-10.94,-12.41,24
+2022 Inflation & Rate Hikes,2022-01-01,2022-12-31,-17.3,-19.63,251

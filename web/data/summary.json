@@ -1,0 +1,42 @@
+{
+  "Momentum_TS": {
+    "Total Return (%)": 185.59,
+    "CAGR (%)": 5.23,
+    "Ann. Volatility (%)": 7.41,
+    "Sharpe Ratio": 0.455,
+    "Max Drawdown (%)": -20.2,
+    "Annualized Turnover (%)": 264.5
+  },
+  "Momentum_CS": {
+    "Total Return (%)": 507.49,
+    "CAGR (%)": 9.15,
+    "Ann. Volatility (%)": 13.07,
+    "Sharpe Ratio": 0.583,
+    "Max Drawdown (%)": -20.52,
+    "Annualized Turnover (%)": 401.31
+  },
+  "Reversal_ST": {
+    "Total Return (%)": 671.05,
+    "CAGR (%)": 10.42,
+    "Ann. Volatility (%)": 15.85,
+    "Sharpe Ratio": 0.579,
+    "Max Drawdown (%)": -34.26,
+    "Annualized Turnover (%)": 1838.26
+  },
+  "Momentum_Vol": {
+    "Total Return (%)": 33.78,
+    "CAGR (%)": 1.42,
+    "Ann. Volatility (%)": 2.44,
+    "Sharpe Ratio": -0.228,
+    "Max Drawdown (%)": -15.03,
+    "Annualized Turnover (%)": 366.84
+  },
+  "Ensemble": {
+    "Total Return (%)": 294.15,
+    "CAGR (%)": 6.88,
+    "Ann. Volatility (%)": 8.15,
+    "Sharpe Ratio": 0.612,
+    "Max Drawdown (%)": -16.37,
+    "Annualized Turnover (%)": 626.31
+  }
+}

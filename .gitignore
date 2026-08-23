@@ -1,0 +1,31 @@
+# Python & Virtual Environments
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.pyo
+*.pyd
+.Python
+
+# Node & Next.js
+node_modules/
+web/node_modules/
+web/.next/
+web/out/
+web/.vercel/
+
+# OS & Environment Files
+.DS_Store
+Thumbs.db
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# IDE & Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
