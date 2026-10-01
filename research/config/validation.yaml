@@ -27,7 +27,7 @@ validation:
     lookback_days: [126, 252, 378]
     rebalance_frequencies: ["monthly", "quarterly", "annual"]
 
-  # Evidence thresholds for the automated verdict. See docs/verdict-criteria.md.
+  # Evidence thresholds for the automated verdict. See docs/methodology.md
   verdict:
     survive:
       min_sharpe: 0.50
