@@ -1,11 +1,41 @@
+# Portfolio simulation assumptions shared by every strategy and benchmark.
 backtest:
-  initial_capital: 1000000.0
-  execution_lag: 1 # 1 day lag: signal at t executes at close t+1
-  transaction_cost_bps: 10.0 # 0.10% per transaction
-  slippage_bps: 5.0 # 0.05% estimated slippage
-  rebalance_frequency: "daily"
-  risk_free_rate: 0.02 # 2% annual risk-free rate assumption for Sharpe
-  portfolio_constraints:
-    max_leverage: 1.0
-    allow_shorting: false
-    max_position_weight: 0.25
+  # Performance is measured from this date. Signals use earlier history as
+  # warm-up (the slowest signal needs 252 trading days), so every strategy and
+  # benchmark is evaluated over the same, fully-invested window.
+  evaluation_start: "2007-02-01"
+  initial_capital: 100000.0
+
+  rebalance_frequency: "monthly"  # monthly | quarterly | annual
+  execution_lag_days: 1           # signal at close t -> trade at close t+1
+
+  # Costs are charged on traded notional (sum of |weight change|).
+  commission_bps: 10.0
+  slippage_bps: 5.0
+
+  # Annual risk-free rate used in Sharpe/Sortino ratios.
+  risk_free_rate: 0.02
+
+  # Unallocated weight is parked in the first available cash ETF, in order.
+  cash_fallback: true
+  cash_preference: ["BIL", "SHV"]
+
+  # Cost levels (total bps) for the transaction-cost sensitivity study.
+  cost_sensitivity_bps: [0, 5, 15, 25, 50]
+
+benchmarks:
+  SPY_Buy_Hold:
+    name: "S&P 500 (SPY)"
+    description: "100% SPY, bought once and held."
+    weights: { SPY: 1.0 }
+    rebalance: false
+  Portfolio_60_40:
+    name: "60/40 Stocks/Bonds"
+    description: "60% SPY / 40% IEF, rebalanced monthly."
+    weights: { SPY: 0.6, IEF: 0.4 }
+    rebalance: true
+  Equal_Weight_Universe:
+    name: "Equal-Weight Universe"
+    description: "Equal weight across every risky ETF that exists on the rebalance date, rebalanced monthly."
+    equal_weight_risky: true
+    rebalance: true

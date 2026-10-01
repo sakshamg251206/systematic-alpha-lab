@@ -1,77 +1,271 @@
-import sys
+"""End-to-end research pipeline.
+
+``run_lab`` is pure computation (prices in, results out) so it can be tested
+on synthetic data. ``run_pipeline`` adds the I/O around it: loading cached
+data, verifying provenance, and writing reports and website data.
+"""
+
+from __future__ import annotations
+
 import logging
-import traceback
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Any
 
-from research.data.fetcher import fetch_universe_data, get_aligned_dataset
-from research.data.provenance import record_provenance
-from systematic_alpha_lab.backtest.runner import run_full_lab_backtest_suite
-from systematic_alpha_lab.validation.runner import run_full_validation_suite
-from systematic_alpha_lab.outputs.website_json import generate_website_json_files
-from systematic_alpha_lab.outputs.report_md import generate_research_report_markdown
+import pandas as pd
 
-# Configure Logging
-logging.basicConfig(
-    level=logging.INFO,
-    format="[%(asctime)s] %(levelname)s - %(message)s",
-    datefmt="%H:%M:%S"
+from .backtest import (
+    BacktestResult,
+    PerformanceMetrics,
+    benchmark_schedule,
+    calendar_year_returns,
+    compute_metrics,
+    run_backtest,
 )
-logger = logging.getLogger("SystematicAlphaPipeline")
+from .config import BenchmarkConfig, LabConfig, load_config
+from .data import (
+    DataError,
+    align_prices,
+    check_price_quality,
+    load_universe,
+    read_provenance,
+    verify_provenance,
+)
+from .paths import ProjectPaths, get_paths
+from .portfolio import apply_cash_fallback, build_schedule
+from .signals import STRATEGIES, StrategySpec, compute_target_weights
+from .validation import (
+    SplitResult,
+    Verdict,
+    classify,
+    classify_regimes,
+    crisis_performance,
+    regime_performance,
+    train_test_split,
+)
+
+logger = logging.getLogger(__name__)
 
 
-def run_pipeline() -> bool:
-    """
-    Master End-to-End Orchestrator Pipeline:
-    1. Fetch data & cache raw CSVs
-    2. Compute data provenance & SHA256 hashes
-    3. Execute 5 signal strategy & 4 benchmark backtests
-    4. Run validation suite (Train/Test split, walk-forward, regimes, crisis, verdicts)
-    5. Generate website JSON assets & research_report.md
-    """
-    logger.info("==================================================================")
-    logger.info("   STARTING SYSTEMATIC ALPHA RESEARCH LAB END-TO-END PIPELINE")
-    logger.info("==================================================================")
-
-    try:
-        # STEP 1: Fetch & Align Data
-        logger.info("[Step 1/5] Fetching 15-ETF market data from Yahoo Finance...")
-        raw_data = fetch_universe_data(force_reload=False)
-        aligned_prices, inceptions = get_aligned_dataset(raw_data, universe_start_date="2006-01-03")
-        logger.info(f"Data ready: {len(aligned_prices)} trading bars across {len(aligned_prices.columns)} ETFs.")
-
-        # STEP 2: Record Data Provenance
-        logger.info("[Step 2/5] Recording data lineage & cryptographic SHA256 hashes...")
-        prov_record = record_provenance()
-        logger.info(f"Data provenance logged: {prov_record['tickers_count']} tickers audited.")
-
-        # STEP 3: Execute Backtests
-        logger.info("[Step 3/5] Executing signal & benchmark backtests over 20-year history...")
-        bt_results = run_full_lab_backtest_suite()
-        logger.info(f"Backtest suite completed across {len(bt_results)} portfolios.")
-
-        # STEP 4: Validation & Verdict Classification
-        logger.info("[Step 4/5] Running validation suite & evidence-based verdict classifier...")
-        verdicts = run_full_validation_suite()
-        logger.info(f"Validation complete! Verdicts generated for {len(verdicts)} signals.")
-
-        # STEP 5: Generate Outputs
-        logger.info("[Step 5/5] Exporting website JSON assets and generating Markdown research report...")
-        json_files = generate_website_json_files()
-        report_path = generate_research_report_markdown()
-        logger.info(f"Research report created: {report_path}")
-
-        logger.info("==================================================================")
-        logger.info("   PIPELINE EXECUTED SUCCESSFULLY - ALL OUTPUTS VERIFIED!")
-        logger.info("==================================================================")
-        return True
-
-    except Exception as e:
-        logger.error(f"PIPELINE FAILURE: {str(e)}")
-        logger.error(traceback.format_exc())
-        return False
+@dataclass
+class StrategyResult:
+    key: str
+    spec: StrategySpec
+    params: dict
+    backtest: BacktestResult
+    metrics: PerformanceMetrics
+    annual_returns: pd.Series
+    split: SplitResult
+    regimes: list[dict]
+    crises: list[dict]
+    cost_sensitivity: list[dict]
+    verdict: Verdict
 
 
-if __name__ == "__main__":
-    success = run_pipeline()
-    sys.exit(0 if success else 1)
+@dataclass
+class BenchmarkResult:
+    key: str
+    config: BenchmarkConfig
+    backtest: BacktestResult
+    metrics: PerformanceMetrics
+    annual_returns: pd.Series
+
+
+@dataclass
+class LabResults:
+    config: LabConfig
+    prices: pd.DataFrame
+    strategies: dict[str, StrategyResult]
+    benchmarks: dict[str, BenchmarkResult]
+    robustness: list[dict]
+    data_warnings: list[str]
+
+    @property
+    def evaluation_index(self) -> pd.DatetimeIndex:
+        return next(iter(self.strategies.values())).backtest.nav.index
+
+
+# --------------------------------------------------------------------------- #
+# Pure computation
+# --------------------------------------------------------------------------- #
+
+
+def _strategy_schedule(
+    key: str,
+    prices: pd.DataFrame,
+    config: LabConfig,
+    frequency: str,
+    overrides: dict | None = None,
+) -> pd.DataFrame:
+    bt = config.backtest
+    risky = prices[config.universe.risky_tickers]
+    target = compute_target_weights(key, risky, config.strategies, overrides)
+    if bt.cash_fallback:
+        target = apply_cash_fallback(target, prices, bt.cash_preference)
+    return build_schedule(target, frequency, pd.Timestamp(bt.evaluation_start), bt.execution_lag_days)
+
+
+def _simulate(prices: pd.DataFrame, schedule: pd.DataFrame, config: LabConfig, cost_bps: float) -> BacktestResult:
+    bt = config.backtest
+    return run_backtest(
+        prices,
+        schedule,
+        evaluation_start=bt.evaluation_start,
+        cost_bps=cost_bps,
+        lag=bt.execution_lag_days,
+        initial_capital=bt.initial_capital,
+    )
+
+
+def _metrics(result: BacktestResult, config: LabConfig) -> PerformanceMetrics:
+    return compute_metrics(result.returns, result.turnover, result.costs, config.backtest.risk_free_rate)
+
+
+def run_robustness(prices: pd.DataFrame, config: LabConfig) -> list[dict]:
+    """Re-run selected strategies across a lookback x rebalance-frequency grid."""
+    v = config.validation
+    rows = []
+    for key in v.robustness_strategies:
+        for lookback in v.robustness_lookbacks:
+            for freq in v.robustness_frequencies:
+                schedule = _strategy_schedule(key, prices, config, freq, {"lookback_days": lookback})
+                m = _metrics(_simulate(prices, schedule, config, config.backtest.total_cost_bps), config)
+                rows.append(
+                    {
+                        "strategy": key,
+                        "lookback_days": lookback,
+                        "rebalance": freq,
+                        "sharpe": m.sharpe,
+                        "cagr": m.cagr,
+                        "max_drawdown": m.max_drawdown,
+                        "turnover": m.turnover,
+                        "is_baseline": lookback == config.strategies.get(key, {}).get("lookback_days")
+                        and freq == config.backtest.rebalance_frequency,
+                    }
+                )
+    return rows
+
+
+def run_lab(prices: pd.DataFrame, config: LabConfig, *, include_robustness: bool = True) -> LabResults:
+    bt, v = config.backtest, config.validation
+    warmup_end = prices.index[0]
+    if pd.Timestamp(bt.evaluation_start) <= warmup_end:
+        raise ValueError("evaluation_start must leave room for signal warm-up history")
+
+    data_warnings = check_price_quality(prices, v.max_abs_daily_return)
+    for w in data_warnings:
+        logger.warning("Data check: %s", w)
+
+    regimes = classify_regimes(prices, v)
+    oos_label = f"Sharpe since {pd.Timestamp(v.test_start).year} (out-of-sample)"
+
+    strategies: dict[str, StrategyResult] = {}
+    for key, spec in STRATEGIES.items():
+        logger.info("Backtesting %s", spec.name)
+        schedule = _strategy_schedule(key, prices, config, bt.rebalance_frequency)
+        result = _simulate(prices, schedule, config, bt.total_cost_bps)
+        metrics = _metrics(result, config)
+        split = train_test_split(
+            result.returns, result.turnover, result.costs, v.train_end, v.test_start, bt.risk_free_rate
+        )
+        sensitivity = []
+        for bps in bt.cost_sensitivity_bps:
+            m = _metrics(_simulate(prices, schedule, config, bps), config)
+            sensitivity.append(
+                {
+                    "cost_bps": bps,
+                    "cagr": m.cagr,
+                    "sharpe": m.sharpe,
+                    "final_value": bt.initial_capital * (1 + m.total_return),
+                }
+            )
+        strategies[key] = StrategyResult(
+            key=key,
+            backtest=result,
+            metrics=metrics,
+            annual_returns=calendar_year_returns(result.returns),
+            spec=spec,
+            params=dict(config.strategies.get(key, {})),
+            split=split,
+            regimes=regime_performance(result.returns, regimes, v, bt.risk_free_rate),
+            crises=crisis_performance(result.returns, v.crises),
+            cost_sensitivity=sensitivity,
+            verdict=classify(
+                sharpe=metrics.sharpe,
+                cagr=metrics.cagr,
+                max_drawdown=metrics.max_drawdown,
+                turnover=metrics.turnover,
+                oos_sharpe=split.out_of_sample.sharpe,
+                t=v.verdict,
+                oos_label=oos_label,
+            ),
+        )
+
+    benchmarks: dict[str, BenchmarkResult] = {}
+    for bench in bt.benchmarks:
+        logger.info("Backtesting benchmark %s", bench.name)
+        schedule = benchmark_schedule(
+            bench,
+            prices,
+            config.universe.risky_tickers,
+            bt.rebalance_frequency,
+            pd.Timestamp(bt.evaluation_start),
+            bt.execution_lag_days,
+        )
+        result = _simulate(prices, schedule, config, bt.total_cost_bps)
+        benchmarks[bench.key] = BenchmarkResult(
+            key=bench.key,
+            backtest=result,
+            metrics=_metrics(result, config),
+            annual_returns=calendar_year_returns(result.returns),
+            config=bench,
+        )
+
+    robustness = run_robustness(prices, config) if include_robustness else []
+    return LabResults(config, prices, strategies, benchmarks, robustness, data_warnings)
+
+
+# --------------------------------------------------------------------------- #
+# I/O wrapper
+# --------------------------------------------------------------------------- #
+
+
+def load_prices(config: LabConfig, paths: ProjectPaths, *, verify: bool = True) -> pd.DataFrame:
+    u = config.universe
+    if verify:
+        record = read_provenance(paths.provenance_file)
+        if record is None:
+            raise DataError(f"Missing {paths.provenance_file}. Run `alpha-lab fetch` first.")
+        verify_provenance(record, paths.raw_data_dir, u.tickers)
+    frames = load_universe(u.tickers, paths.raw_data_dir, refresh=False, start=u.data_start, end=u.data_end)
+    return align_prices(frames, u.data_start, u.data_end, u.price_field)
+
+
+def run_pipeline(
+    paths: ProjectPaths | None = None,
+    *,
+    verify_data: bool = True,
+    write_web: bool = True,
+    web_data_dir: Path | None = None,
+) -> LabResults:
+    from .reporting import write_research_outputs, write_site_data
+
+    paths = paths or get_paths()
+    config = load_config(paths.config_dir)
+    prices = load_prices(config, paths, verify=verify_data)
+    logger.info(
+        "Loaded %d trading days x %d ETFs (%s to %s)",
+        len(prices),
+        prices.shape[1],
+        prices.index[0].date(),
+        prices.index[-1].date(),
+    )
+
+    results = run_lab(prices, config)
+    provenance = read_provenance(paths.provenance_file)
+
+    write_research_outputs(results, paths.outputs_dir)
+    if write_web:
+        target = web_data_dir or paths.web_data_dir
+        write_site_data(results, target, provenance)
+        logger.info("Website data written to %s", target)
+    return results

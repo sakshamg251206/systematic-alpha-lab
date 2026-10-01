@@ -1,7 +1,0 @@
-regime,trading_days,sharpe_ratio,ann_return_pct,ann_volatility_pct
-high_vol,1086,-0.059,1.37,10.72
-low_vol,4084,0.712,6.46,6.26
-rising_rates,2236,-0.181,0.7,7.19
-falling_rates,2934,0.918,8.97,7.59
-recession,459,-0.392,-1.62,9.24
-expansion,4732,0.562,6.05,7.21

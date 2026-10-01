@@ -1,12 +1,45 @@
 validation:
+  # In-sample / out-of-sample split. No parameters are fitted, so the split
+  # measures how a fixed rule held up in the decade after it was "designed".
+  train_end: "2016-12-31"
+  test_start: "2017-01-01"
+
+  # Regime definitions (descriptive; computed from same-day data).
+  regimes:
+    vol_window_days: 21
+    high_vol_threshold: 0.20   # SPY annualised realised volatility
+    rates_window_days: 21      # IEF trailing return < 0 => rising yields
+    recessions:                # NBER business-cycle contractions
+      - ["2007-12-01", "2009-06-30"]
+      - ["2020-02-01", "2020-04-30"]
+
+  crises:
+    "2008 Global Financial Crisis": ["2008-01-01", "2009-03-31"]
+    "2010 Flash Crash & Euro Crisis": ["2010-04-26", "2010-07-02"]
+    "2015-16 China & Oil Shock": ["2015-08-01", "2016-02-29"]
+    "2018 Q4 Fed Selloff": ["2018-10-01", "2018-12-31"]
+    "2020 COVID Crash": ["2020-02-19", "2020-03-23"]
+    "2022 Inflation & Rate Hikes": ["2022-01-01", "2022-12-31"]
+
+  # Parameter-sensitivity grid (run for the momentum strategies).
+  robustness:
+    strategies: ["Momentum_TS", "Momentum_CS"]
+    lookback_days: [126, 252, 378]
+    rebalance_frequencies: ["monthly", "quarterly", "annual"]
+
+  # Evidence thresholds for the automated verdict. See docs/verdict-criteria.md.
+  verdict:
+    survive:
+      min_sharpe: 0.50
+      min_cagr: 0.02           # must beat a 2% cash hurdle
+      max_drawdown: 0.25       # absolute peak-to-trough loss
+      max_turnover: 8.0        # portfolio value traded per year (x)
+      min_oos_sharpe: 0.30
+    reject:
+      min_sharpe: 0.40
+      max_turnover: 10.0
+      min_oos_sharpe: 0.20
+
+  # Raw-data sanity checks run before every backtest.
   data_quality:
-    check_zero_prices: true
-    check_negative_prices: true
-    max_missing_post_inception_pct: 0.02 # Max 2% missing data allowed after asset inception
-    max_consecutive_missing_days: 5
-    jump_threshold_pct: 0.25 # Flag daily return > 25% as potential data error
-    min_volume_threshold: 0
-  performance_validation:
-    min_sharpe_ratio: 0.5
-    max_drawdown_limit: 0.35
-    max_turnover_annualized: 12.0
+    max_abs_daily_return: 0.40       # flag larger moves as probable data errors

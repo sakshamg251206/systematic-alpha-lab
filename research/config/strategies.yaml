@@ -1,0 +1,17 @@
+# Strategy parameters. Every strategy produces long-only target weights that
+# sum to at most 1.0 across the risky universe; any remainder goes to cash.
+strategies:
+  Momentum_TS:
+    lookback_days: 252      # 12-month trailing return
+    skip_days: 0            # optionally skip the most recent N days (12-1 momentum)
+  Momentum_CS:
+    lookback_days: 252
+    top_fraction: 0.20      # hold the top quintile (at least one asset)
+  Reversal_ST:
+    lookback_days: 5        # 1-week trailing return
+    bottom_fraction: 0.20   # hold the bottom quintile (at least one asset)
+  Momentum_Vol:
+    lookback_days: 252
+    vol_lookback_days: 20   # inverse 20-day realised volatility weights
+  Ensemble:
+    components: ["Momentum_TS", "Momentum_CS", "Reversal_ST", "Momentum_Vol"]

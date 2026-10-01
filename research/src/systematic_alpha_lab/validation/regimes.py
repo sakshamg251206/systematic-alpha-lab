@@ -1,98 +1,95 @@
+"""Market-regime labels and per-regime performance.
+
+Regimes are descriptive: each day is labelled using information available at
+that day's close, and strategy returns are then grouped by label. They are not
+used to make trading decisions.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
 import numpy as np
 import pandas as pd
-from typing import Dict, Any
 
-from systematic_alpha_lab.backtest.metrics import calculate_sharpe_ratio, calculate_cagr
+from ..backtest.metrics import TRADING_DAYS, sharpe_ratio
+from ..config import ValidationConfig
 
 
-def classify_market_regimes(
-    prices: pd.DataFrame,
-    vix_threshold: float = 20.0
-) -> pd.DataFrame:
-    """
-    Classify each daily bar into 6 market regimes:
-    1. High Volatility (SPY 21-day annualized vol > 20%)
-    2. Low Volatility (SPY 21-day annualized vol <= 20%)
-    3. Rising Rates (IEF 21-day return < 0, i.e., bond price down => yield up)
-    4. Falling Rates (IEF 21-day return >= 0, i.e., yield falling)
-    5. Recession (NBER recognized recession windows: 2007-12 to 2009-06, 2020-02 to 2020-04)
-    6. Expansion (Non-recession periods)
+@dataclass(frozen=True)
+class RegimeDefinition:
+    key: str
+    label: str
+    description: str
 
-    Returns
-    -------
-    pd.DataFrame
-        DataFrame of boolean/categorical regime flags per trading date.
-    """
-    dates = prices.index
-    regime_df = pd.DataFrame(index=dates)
 
-    # Volatility regime (SPY 21-day realized vol)
-    if "SPY" in prices.columns:
-        spy_ret = prices["SPY"].pct_change()
-        spy_vol = spy_ret.rolling(21).std() * np.sqrt(252) * 100.0
-        regime_df["high_vol"] = spy_vol > vix_threshold
-        regime_df["low_vol"] = spy_vol <= vix_threshold
-    else:
-        regime_df["high_vol"] = False
-        regime_df["low_vol"] = True
-
-    # Rate regime (IEF 21-day price return)
-    if "IEF" in prices.columns:
-        ief_21d_ret = prices["IEF"].pct_change(21)
-        regime_df["rising_rates"] = ief_21d_ret < 0.0 # Price drop => Yield rise
-        regime_df["falling_rates"] = ief_21d_ret >= 0.0
-    else:
-        regime_df["rising_rates"] = False
-        regime_df["falling_rates"] = True
-
-    # Economic cycle regime (NBER historical recessions)
-    recession_mask = pd.Series(False, index=dates)
-    recession_windows = [
-        ("2007-12-01", "2009-06-30"),
-        ("2020-02-01", "2020-04-30")
+def regime_definitions(cfg: ValidationConfig) -> list[RegimeDefinition]:
+    vol = f"{cfg.high_vol_threshold:.0%}"
+    return [
+        RegimeDefinition(
+            "high_vol", "High volatility", f"SPY {cfg.vol_window_days}-day realised volatility above {vol} (annualised)"
+        ),
+        RegimeDefinition(
+            "low_vol", "Calm markets", f"SPY {cfg.vol_window_days}-day realised volatility at or below {vol}"
+        ),
+        RegimeDefinition(
+            "rising_rates",
+            "Rising yields",
+            f"IEF (7-10y Treasuries) fell over the past {cfg.rates_window_days} trading days",
+        ),
+        RegimeDefinition(
+            "falling_rates",
+            "Falling yields",
+            f"IEF rose or was flat over the past {cfg.rates_window_days} trading days",
+        ),
+        RegimeDefinition("recession", "Recession", "NBER-dated US recession"),
+        RegimeDefinition("expansion", "Expansion", "Any period outside an NBER-dated recession"),
     ]
-    for start_r, end_r in recession_windows:
-        recession_mask |= (dates >= pd.to_datetime(start_r)) & (dates <= pd.to_datetime(end_r))
-
-    regime_df["recession"] = recession_mask
-    regime_df["expansion"] = ~recession_mask
-
-    return regime_df
 
 
-def evaluate_regime_performance(
-    backtest_df: pd.DataFrame,
-    regimes_df: pd.DataFrame
-) -> pd.DataFrame:
-    """
-    Evaluate strategy returns and Sharpe ratio across 6 market regimes.
+def classify_regimes(prices: pd.DataFrame, cfg: ValidationConfig) -> pd.DataFrame:
+    """Boolean regime flags per date. Days with insufficient history are False."""
+    idx = prices.index
+    flags = pd.DataFrame(False, index=idx, columns=[d.key for d in regime_definitions(cfg)])
 
-    Returns
-    -------
-    pd.DataFrame
-        Performance metrics per regime.
-    """
-    common_idx = backtest_df.index.intersection(regimes_df.index)
-    bt_sub = backtest_df.loc[common_idx]
-    reg_sub = regimes_df.loc[common_idx]
+    spy_vol = prices["SPY"].pct_change(fill_method=None).rolling(cfg.vol_window_days).std() * np.sqrt(TRADING_DAYS)
+    flags["high_vol"] = (spy_vol > cfg.high_vol_threshold).fillna(False)
+    flags["low_vol"] = (spy_vol <= cfg.high_vol_threshold).fillna(False)
 
-    regime_names = ["high_vol", "low_vol", "rising_rates", "falling_rates", "recession", "expansion"]
-    records = []
+    ief_change = prices["IEF"].pct_change(cfg.rates_window_days, fill_method=None)
+    flags["rising_rates"] = (ief_change < 0).fillna(False)
+    flags["falling_rates"] = (ief_change >= 0).fillna(False)
 
-    for reg in regime_names:
-        mask = reg_sub[reg]
-        reg_rets = bt_sub.loc[mask, "returns"]
-        
-        if len(reg_rets) > 0:
-            sharpe = calculate_sharpe_ratio(reg_rets)
-            mean_daily = reg_rets.mean() * 252 * 100
-            ann_vol = reg_rets.std() * np.sqrt(252) * 100
-            records.append({
-                "regime": reg,
-                "trading_days": len(reg_rets),
-                "sharpe_ratio": round(sharpe, 3),
-                "ann_return_pct": round(mean_daily, 2),
-                "ann_volatility_pct": round(ann_vol, 2)
-            })
+    recession = pd.Series(False, index=idx)
+    for start, end in cfg.recessions:
+        recession |= (idx >= pd.Timestamp(start)) & (idx <= pd.Timestamp(end))
+    flags["recession"] = recession
+    flags["expansion"] = ~recession
+    return flags
 
-    return pd.DataFrame(records)
+
+def regime_performance(
+    returns: pd.Series,
+    flags: pd.DataFrame,
+    cfg: ValidationConfig,
+    risk_free_rate: float,
+) -> list[dict]:
+    flags = flags.reindex(returns.index).fillna(False).astype(bool)
+    rows = []
+    for d in regime_definitions(cfg):
+        r = returns[flags[d.key]]
+        if r.empty:
+            continue
+        rows.append(
+            {
+                "key": d.key,
+                "label": d.label,
+                "description": d.description,
+                "days": len(r),
+                "share_of_days": len(r) / len(returns),
+                "annualized_return": float(r.mean() * TRADING_DAYS),
+                "volatility": float(r.std(ddof=1) * np.sqrt(TRADING_DAYS)) if len(r) > 1 else 0.0,
+                "sharpe": sharpe_ratio(r, risk_free_rate),
+            }
+        )
+    return rows

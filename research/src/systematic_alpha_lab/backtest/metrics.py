@@ -1,90 +1,129 @@
+"""Performance statistics computed from a daily net-return series.
+
+All rates are decimals (0.05 == 5%). Drawdowns are negative numbers.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+
 import numpy as np
 import pandas as pd
-from typing import Dict, Any, Optional
+
+TRADING_DAYS = 252
 
 
-def calculate_cagr(nav_series: pd.Series) -> float:
-    """Compute Compound Annual Growth Rate (CAGR)."""
-    nav = nav_series.dropna()
-    if len(nav) < 2 or nav.iloc[0] <= 0:
+@dataclass(frozen=True)
+class PerformanceMetrics:
+    start: str
+    end: str
+    years: float
+    total_return: float
+    cagr: float
+    volatility: float
+    sharpe: float
+    sortino: float
+    max_drawdown: float
+    calmar: float
+    turnover: float  # portfolio value traded per year (x)
+    cost_drag: float  # annual return lost to transaction costs
+
+    def to_dict(self) -> dict[str, float | str]:
+        return asdict(self)
+
+
+def years_between(index: pd.DatetimeIndex) -> float:
+    """Calendar length of a daily series in years (floored at one trading day)."""
+    if len(index) == 0:
         return 0.0
-    total_days = len(nav)
-    years = total_days / 252.0
-    total_return = (nav.iloc[-1] / nav.iloc[0])
-    if total_return <= 0:
+    return max((index[-1] - index[0]).days / 365.25, 1.0 / TRADING_DAYS)
+
+
+def wealth_index(returns: pd.Series) -> pd.Series:
+    return (1.0 + returns.fillna(0.0)).cumprod()
+
+
+def drawdown_series(returns: pd.Series) -> pd.Series:
+    wealth = wealth_index(returns)
+    peak = np.maximum(wealth.cummax(), 1.0)  # the starting capital is the first peak
+    return wealth / peak - 1.0
+
+
+def cagr(returns: pd.Series) -> float:
+    r = returns.dropna()
+    if r.empty:
+        return 0.0
+    growth = float((1.0 + r).prod())
+    if growth <= 0:
         return -1.0
-    return float((total_return ** (1.0 / years)) - 1.0)
+    return growth ** (1.0 / years_between(r.index)) - 1.0
 
 
-def calculate_annualized_volatility(returns_series: pd.Series) -> float:
-    """Compute Annualized Volatility."""
-    clean_rets = returns_series.dropna()
-    if len(clean_rets) == 0:
+def annualized_volatility(returns: pd.Series) -> float:
+    r = returns.dropna()
+    return float(r.std(ddof=1) * np.sqrt(TRADING_DAYS)) if len(r) > 1 else 0.0
+
+
+def _daily_rf(risk_free_rate: float) -> float:
+    return (1.0 + risk_free_rate) ** (1.0 / TRADING_DAYS) - 1.0
+
+
+def sharpe_ratio(returns: pd.Series, risk_free_rate: float = 0.0) -> float:
+    r = returns.dropna()
+    if len(r) < 2:
         return 0.0
-    return float(clean_rets.std() * np.sqrt(252))
-
-
-def calculate_sharpe_ratio(returns_series: pd.Series, risk_free_rate: float = 0.02) -> float:
-    """Compute Annualized Sharpe Ratio."""
-    clean_rets = returns_series.dropna()
-    if len(clean_rets) == 0:
+    std = r.std(ddof=1)
+    if not np.isfinite(std) or std < 1e-12:
         return 0.0
-    ann_vol = clean_rets.std() * np.sqrt(252)
-    if ann_vol == 0:
+    excess = r - _daily_rf(risk_free_rate)
+    return float(excess.mean() / std * np.sqrt(TRADING_DAYS))
+
+
+def sortino_ratio(returns: pd.Series, risk_free_rate: float = 0.0) -> float:
+    r = returns.dropna()
+    if len(r) < 2:
         return 0.0
-    rf_daily = risk_free_rate / 252.0
-    excess_mean = (clean_rets - rf_daily).mean() * 252
-    return float(excess_mean / ann_vol)
-
-
-def calculate_max_drawdown(nav_series: pd.Series) -> float:
-    """Compute Maximum Drawdown as a negative percentage fraction."""
-    nav = nav_series.dropna()
-    if len(nav) == 0:
+    excess = r - _daily_rf(risk_free_rate)
+    downside = np.sqrt((np.minimum(excess, 0.0) ** 2).mean())
+    if downside < 1e-12:
         return 0.0
-    peak = nav.cummax()
-    drawdown = (nav - peak) / peak
-    return float(drawdown.min())
+    return float(excess.mean() / downside * np.sqrt(TRADING_DAYS))
 
 
-def calculate_annualized_turnover(turnover_series: pd.Series) -> float:
-    """Compute Annualized Turnover (% portfolio value traded per year)."""
-    clean_t = turnover_series.dropna()
-    if len(clean_t) == 0:
-        return 0.0
-    return float(clean_t.mean() * 252.0)
+def max_drawdown(returns: pd.Series) -> float:
+    r = returns.dropna()
+    return float(drawdown_series(r).min()) if not r.empty else 0.0
 
 
-def compute_all_metrics(
-    nav_series: pd.Series,
-    returns_series: pd.Series,
-    turnover_series: pd.Series,
-    risk_free_rate: float = 0.02
-) -> Dict[str, float]:
-    """Compute all key performance metrics in a single dictionary."""
-    cagr = calculate_cagr(nav_series)
-    vol = calculate_annualized_volatility(returns_series)
-    sharpe = calculate_sharpe_ratio(returns_series, risk_free_rate=risk_free_rate)
-    max_dd = calculate_max_drawdown(nav_series)
-    turnover = calculate_annualized_turnover(turnover_series)
-    total_ret = float((nav_series.iloc[-1] / nav_series.iloc[0]) - 1.0) if len(nav_series) > 0 else 0.0
+def compute_metrics(
+    returns: pd.Series,
+    turnover: pd.Series | None = None,
+    costs: pd.Series | None = None,
+    risk_free_rate: float = 0.0,
+) -> PerformanceMetrics:
+    r = returns.dropna()
+    if r.empty:
+        raise ValueError("Cannot compute metrics on an empty return series")
+    years = years_between(r.index)
+    growth = float((1.0 + r).prod())
+    c = cagr(r)
+    mdd = max_drawdown(r)
+    return PerformanceMetrics(
+        start=r.index[0].strftime("%Y-%m-%d"),
+        end=r.index[-1].strftime("%Y-%m-%d"),
+        years=years,
+        total_return=growth - 1.0,
+        cagr=c,
+        volatility=annualized_volatility(r),
+        sharpe=sharpe_ratio(r, risk_free_rate),
+        sortino=sortino_ratio(r, risk_free_rate),
+        max_drawdown=mdd,
+        calmar=c / abs(mdd) if mdd < 0 else 0.0,
+        turnover=float(turnover.loc[r.index].sum() / years) if turnover is not None else 0.0,
+        cost_drag=float(costs.loc[r.index].sum() / years) if costs is not None else 0.0,
+    )
 
-    return {
-        "Total Return (%)": round(total_ret * 100, 2),
-        "CAGR (%)": round(cagr * 100, 2),
-        "Ann. Volatility (%)": round(vol * 100, 2),
-        "Sharpe Ratio": round(sharpe, 3),
-        "Max Drawdown (%)": round(max_dd * 100, 2),
-        "Annualized Turnover (%)": round(turnover * 100, 2)
-    }
 
-
-def compare_to_benchmarks(
-    strategy_metrics: Dict[str, Dict[str, float]],
-    benchmark_metrics: Dict[str, Dict[str, float]]
-) -> pd.DataFrame:
-    """Combine strategy metrics and benchmark metrics into a comparative DataFrame."""
-    combined = {}
-    combined.update(strategy_metrics)
-    combined.update(benchmark_metrics)
-    return pd.DataFrame(combined).T
+def calendar_year_returns(returns: pd.Series) -> pd.Series:
+    r = returns.dropna()
+    return (1.0 + r).groupby(r.index.year).prod() - 1.0
