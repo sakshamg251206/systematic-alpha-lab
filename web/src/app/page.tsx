@@ -1,142 +1,253 @@
-import fs from "fs";
-import path from "path";
+import { ArrowDown, BookOpen, FlaskConical, Gavel, LineChart } from "lucide-react";
 import Link from "next/link";
-import { ShieldCheck, BarChart3, Layers, Sparkles, Database } from "lucide-react";
-import VerdictTable from "@/components/VerdictTable";
-import SignalCard from "@/components/SignalCard";
-import EquityCurve from "@/components/EquityCurve";
-import CostSensitivityChart from "@/components/CostSensitivityChart";
 
-async function getLabData() {
-  try {
-    const dataDir = path.join(process.cwd(), "public", "research-data");
-    
-    const summaryStr = fs.readFileSync(path.join(dataDir, "summary.json"), "utf8");
-    const equityStr = fs.readFileSync(path.join(dataDir, "equity-curves.json"), "utf8");
-    const verdictsStr = fs.readFileSync(path.join(dataDir, "verdicts.json"), "utf8");
-    const costsStr = fs.readFileSync(path.join(dataDir, "cost-sensitivity.json"), "utf8");
+import { RobustnessGrid } from "@/components/AnalysisTables";
+import CostSensitivityChart from "@/components/charts/CostSensitivityChart";
+import PerformanceChart from "@/components/charts/PerformanceChart";
+import ComparisonTable from "@/components/ComparisonTable";
+import Glossary from "@/components/Glossary";
+import StrategyCard from "@/components/StrategyCard";
+import { Callout, Card, SectionHeader } from "@/components/ui";
+import { VERDICT_MEANING, VerdictBadge } from "@/components/VerdictBadge";
+import { getLabResults, getPortfolios } from "@/lib/data";
+import { monthYear, pct, usd } from "@/lib/format";
+import { colorFor } from "@/lib/palette";
+import type { VerdictStatus } from "@/lib/types";
 
-    return {
-      summary: JSON.parse(summaryStr),
-      equity: JSON.parse(equityStr),
-      verdicts: JSON.parse(verdictsStr),
-      costs: JSON.parse(costsStr),
-    };
-  } catch (e) {
-    console.error("Error reading research data:", e);
-    return null;
-  }
-}
+const STEPS = [
+  {
+    Icon: FlaskConical,
+    title: "1. Write down a rule",
+    body: "Each strategy is a plain, mechanical rule such as “buy what went up over the past year”. No discretion, no tweaking after the fact.",
+  },
+  {
+    Icon: LineChart,
+    title: "2. Replay history honestly",
+    body: "The rule is run day by day on real ETF prices. It only sees data it would have had, trades a day later, and pays a cost on every trade.",
+  },
+  {
+    Icon: Gavel,
+    title: "3. Judge it by fixed criteria",
+    body: "Every strategy faces the same five pass/fail tests, decided in advance. The verdict is computed, never hand-picked.",
+  },
+];
 
-export default async function HomePage() {
-  const data = await getLabData();
+export default function HomePage() {
+  const data = getLabResults();
+  const { meta, strategies, benchmarks, robustness, verdict_rules: rules } = data;
+  const portfolios = getPortfolios(data);
+  const spy = benchmarks.find((b) => b.key === "SPY_Buy_Hold");
 
-  if (!data) {
-    return (
-      <div className="p-8 text-center text-rose-400">
-        Failed to load research data from public/research-data/
-      </div>
-    );
-  }
+  const counts = strategies.reduce(
+    (acc, s) => ({ ...acc, [s.verdict.status]: (acc[s.verdict.status] ?? 0) + 1 }),
+    {} as Partial<Record<VerdictStatus, number>>,
+  );
+  const survivors = strategies.filter((s) => s.verdict.status === "SURVIVED");
+  const years = strategies[0].metrics.years;
 
-  const signalDescriptions: Record<string, string> = {
-    Momentum_TS: "Holds assets where 12-month total return > 0. Eliminates short-term noise with 1-month skip window.",
-    Momentum_CS: "Ranks 15 ETFs cross-sectionally by 12m momentum and holds equal-weighted top quintile winners.",
-    Reversal_ST: "Mean-reversion bounce bet buying bottom quintile 5-day losers after extreme sell-offs.",
-    Momentum_Vol: "Filters positive 12m momentum, scaling weights inversely by 20-day realized volatility.",
-    Ensemble: "Equal-weighted multi-factor ensemble combining all 4 base strategy allocation signals."
-  };
+  const chartSeries = portfolios.map((p, i) => ({
+    key: p.key,
+    name: p.name,
+    color: colorFor(p.key, i),
+    benchmark: p.kind === "benchmark",
+    nav: p.series.nav,
+    drawdown: p.series.drawdown,
+  }));
 
-  const verdictEntries = Object.entries(data.verdicts) as [string, any][];
+  const robustnessBy = (key: string) => robustness.filter((r) => r.strategy === key);
+  const robustnessKeys = [...new Set(robustness.map((r) => r.strategy))];
 
   return (
-    <div className="space-y-12">
-      {/* HERO SECTION */}
-      <section className="relative rounded-2xl border border-slate-800 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-950 p-8 sm:p-12 overflow-hidden shadow-2xl">
-        <div className="absolute top-0 right-0 -mt-12 -mr-12 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="relative z-10 max-w-3xl space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20">
-            <Sparkles className="w-3.5 h-3.5" /> 20-Year Quantitative Alpha Research Lab
-          </div>
-          <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight leading-tight">
-            Systematic Alpha Research Lab
+    <div className="space-y-20">
+      {/* ------------------------------------------------------------ Hero */}
+      <section aria-labelledby="hero-title" className="relative">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -top-24 left-1/2 h-72 w-[42rem] -translate-x-1/2 rounded-full bg-sky-500/10 blur-3xl"
+        />
+        <div className="relative max-w-3xl">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">
+            Quantitative research, explained
+          </p>
+          <h1 id="hero-title" className="mt-3 text-4xl font-semibold tracking-tight text-white sm:text-5xl">
+            Do simple trading rules really beat the market?
           </h1>
-          <p className="text-lg sm:text-xl font-medium text-blue-300">
-            Does this trading signal survive reality?
+          <p className="mt-5 text-lg leading-relaxed text-ink-muted">
+            This lab tests {strategies.length} well-known strategies on {data.universe.length} exchange-traded funds
+            from {monthYear(meta.evaluation_start)} to {monthYear(meta.evaluation_end)}, charges realistic trading
+            costs, and judges each one against the same pass/fail rules.{" "}
+            <span className="text-white">
+              {survivors.length === 0
+                ? "None of them survived."
+                : `${survivors.length} of ${strategies.length} survived.`}
+            </span>
           </p>
-          <p className="text-sm text-slate-400 leading-relaxed max-w-2xl">
-            We systematically test 5 quantitative trading signals across 15 ETFs over 20 years of adjusted Yahoo Finance market data (2006–2026). Every signal strictly enforces <strong className="text-slate-200">1-day execution lag</strong>, <strong className="text-slate-200">15 bps transaction fees & slippage</strong>, and <strong className="text-slate-200">100% cash fallback</strong>.
-          </p>
-
-          <div className="pt-4 flex flex-wrap gap-4 text-xs text-slate-400">
-            <div className="flex items-center gap-1.5 bg-slate-900/80 px-3 py-1.5 rounded-lg border border-slate-800">
-              <Database className="w-4 h-4 text-blue-400" />
-              <span>15 ETFs (Equities, Bonds, Commodities, Cash)</span>
-            </div>
-            <div className="flex items-center gap-1.5 bg-slate-900/80 px-3 py-1.5 rounded-lg border border-slate-800">
-              <BarChart3 className="w-4 h-4 text-emerald-400" />
-              <span>5,191 Daily Bars (Jan 2006 – Aug 2026)</span>
-            </div>
+          <div className="mt-7 flex flex-wrap gap-3">
+            <a
+              href="#verdicts"
+              className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-canvas transition hover:bg-sky-100"
+            >
+              See the verdicts <ArrowDown aria-hidden className="size-4" />
+            </a>
+            <Link
+              href="/methodology"
+              className="inline-flex items-center gap-2 rounded-lg border border-line-strong px-4 py-2 text-sm font-semibold text-white transition hover:bg-surface-raised"
+            >
+              <BookOpen aria-hidden className="size-4" /> How the tests work
+            </Link>
           </div>
         </div>
+
+        <dl className="relative mt-12 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[
+            ["Strategies tested", String(strategies.length)],
+            ["ETFs in the universe", String(data.universe.length)],
+            ["Years of daily data", years.toFixed(1)],
+            ["Cost per trade", `${meta.total_cost_bps} bps`],
+          ].map(([label, value]) => (
+            <div key={label} className="rounded-xl border border-line bg-surface/70 px-4 py-3">
+              <dt className="text-xs text-ink-faint">{label}</dt>
+              <dd className="tabular mt-1 text-2xl font-semibold text-white">{value}</dd>
+            </div>
+          ))}
+        </dl>
       </section>
 
-      {/* VERDICT SUMMARY TABLE */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold text-white flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-blue-400" /> Quantitative Signal Verdicts
-          </h2>
-          <span className="text-xs text-slate-500">
-            Automated Evidence-Based Classification
-          </span>
-        </div>
-        <VerdictTable verdicts={data.verdicts} />
-      </section>
-
-      {/* EQUITY CURVES CHART */}
-      <section className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/40 p-6">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold text-white flex items-center gap-2">
-            <BarChart3 className="w-5 h-5 text-emerald-400" /> 20-Year Cumulative Equity Growth ($100k Base)
-          </h2>
-          <span className="text-xs text-slate-400 bg-slate-800/80 px-2.5 py-1 rounded">
-            Subsampled 5-Day Increments
-          </span>
-        </div>
-        <EquityCurve dates={data.equity.dates} curves={data.equity.curves} />
-      </section>
-
-      {/* SIGNAL CARDS GRID */}
-      <section className="space-y-4">
-        <h2 className="text-xl font-bold text-white flex items-center gap-2">
-          <Layers className="w-5 h-5 text-purple-400" /> Signal Deep Dive Overview
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {verdictEntries.map(([key, vItem]) => (
-            <SignalCard
-              key={key}
-              signalKey={key}
-              name={key.replace("_", " ")}
-              verdict={vItem.verdict}
-              sharpe={vItem.evidence.net_sharpe}
-              cagr={vItem.evidence.net_cagr_pct}
-              maxDD={vItem.evidence.max_drawdown_pct}
-              description={signalDescriptions[key] || "Quantitative signal strategy"}
-            />
+      {/* ---------------------------------------------------- How it works */}
+      <section aria-labelledby="how-title">
+        <SectionHeader id="how-title" eyebrow="How it works" title="Three steps, applied the same way to every strategy" />
+        <div className="grid gap-4 md:grid-cols-3">
+          {STEPS.map(({ Icon, title, body }) => (
+            <Card key={title}>
+              <Icon aria-hidden className="size-5 text-accent" />
+              <h3 className="mt-3 font-semibold text-white">{title}</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">{body}</p>
+            </Card>
           ))}
         </div>
       </section>
 
-      {/* COST SENSITIVITY CHART */}
-      <section className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/40 p-6">
-        <h2 className="text-xl font-bold text-white flex items-center gap-2">
-          <BarChart3 className="w-5 h-5 text-amber-400" /> Transaction Cost Sensitivity (1, 5, 10, 25 bps)
-        </h2>
-        <p className="text-xs text-slate-400">
-          Measures terminal portfolio value impact across transaction cost assumptions. High-turnover strategies like Short-Term Reversal decay rapidly under realistic fee drag.
-        </p>
-        <CostSensitivityChart costData={data.costs} />
+      {/* -------------------------------------------------------- Verdicts */}
+      <section aria-labelledby="verdicts" className="scroll-mt-24">
+        <SectionHeader
+          id="verdicts"
+          eyebrow="The verdicts"
+          title="Which strategies survived?"
+          description="Open any strategy to see exactly which tests it passed or failed, and how it behaved in crises."
+        />
+        <div className="mb-5 flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-muted">
+          {(["SURVIVED", "CONDITIONAL", "REJECTED"] as const).map((status) => (
+            <p key={status} className="flex items-center gap-2">
+              <VerdictBadge status={status} />
+              <span className="tabular text-white">{counts[status] ?? 0}</span>
+              <span className="hidden text-ink-faint lg:inline">&middot; {VERDICT_MEANING[status]}</span>
+            </p>
+          ))}
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {strategies.map((s) => (
+            <StrategyCard key={s.key} strategy={s} />
+          ))}
+        </div>
+      </section>
+
+      {/* ----------------------------------------------------- Performance */}
+      <section aria-labelledby="growth-title">
+        <SectionHeader
+          id="growth-title"
+          eyebrow="Performance"
+          title={`What ${usd(meta.initial_capital)} would have become`}
+          description={
+            <>
+              Every portfolio starts with the same money on {monthYear(meta.evaluation_start)}. Dashed lines are passive
+              benchmarks. Switch to <em>Drawdowns</em> to see how far each fell from its previous high.
+              {spy && <> Buying and holding the S&amp;P 500 returned {pct(spy.metrics.cagr)} a year, but fell {pct(spy.metrics.max_drawdown, 0)} at its worst.</>}
+            </>
+          }
+        />
+        <Card>
+          <PerformanceChart
+            dates={data.dates}
+            series={chartSeries}
+            initialCapital={meta.initial_capital}
+          />
+        </Card>
+      </section>
+
+      <section aria-labelledby="table-title">
+        <SectionHeader
+          id="table-title"
+          title="Side-by-side, after costs"
+          description="Strategies first, then the passive benchmarks they should be compared against."
+        />
+        <Card>
+          <ComparisonTable strategies={strategies} benchmarks={benchmarks} />
+        </Card>
+      </section>
+
+      {/* ------------------------------------------------------ Robustness */}
+      <section aria-labelledby="stress-title" className="grid gap-6 lg:grid-cols-5 [&>*]:min-w-0">
+        <div className="lg:col-span-3">
+          <SectionHeader
+            id="stress-title"
+            eyebrow="Stress tests"
+            title="What if trading costs more?"
+            description={
+              <>
+                Each line re-runs a strategy with a different cost per trade. The dashed vertical line marks the{" "}
+                {meta.total_cost_bps} bps used for the verdicts. Strategies that trade a lot fall fastest.
+              </>
+            }
+          />
+          <Card>
+            <CostSensitivityChart
+              baselineBps={meta.total_cost_bps}
+              lines={strategies.map((s, i) => ({
+                key: s.key,
+                name: s.name,
+                color: colorFor(s.key, i),
+                points: s.cost_sensitivity,
+              }))}
+            />
+          </Card>
+        </div>
+        <div className="lg:col-span-2">
+          <SectionHeader
+            title="Do the settings matter?"
+            description="Sharpe ratio when the lookback window and rebalancing frequency change. The outlined cell is the setting used in the main test. A robust idea should not hinge on one lucky choice."
+          />
+          <Card className="space-y-6">
+            {robustnessKeys.map((key) => (
+              <RobustnessGrid
+                key={key}
+                title={strategies.find((s) => s.key === key)?.name ?? key}
+                rows={robustnessBy(key)}
+                passSharpe={rules.survive.min_sharpe}
+                rejectSharpe={rules.reject.min_sharpe}
+              />
+            ))}
+          </Card>
+        </div>
+      </section>
+
+      {/* -------------------------------------------------------- Glossary */}
+      <section aria-labelledby="glossary-title">
+        <SectionHeader
+          id="glossary-title"
+          eyebrow="Reading the numbers"
+          title="A short glossary"
+          description="Every metric on this site is calculated after trading costs."
+        />
+        <Card>
+          <Glossary riskFreeRate={meta.risk_free_rate} costBps={meta.total_cost_bps} />
+        </Card>
+        <div className="mt-6">
+          <Callout title="This is research, not advice">
+            Results are a simulation of the past on {data.universe.length} ETFs. They depend on the assumptions
+            described in the <Link href="/methodology" className="underline underline-offset-2 hover:text-white">methodology</Link>{" "}
+            and say nothing certain about the future.
+          </Callout>
+        </div>
       </section>
     </div>
   );

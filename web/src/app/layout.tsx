@@ -1,41 +1,54 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+
+import SiteFooter from "@/components/SiteFooter";
+import SiteHeader from "@/components/SiteHeader";
+import { getLabResults } from "@/lib/data";
+
 import "./globals.css";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
 
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-});
+const inter = Inter({ variable: "--font-inter", subsets: ["latin"], display: "swap" });
+const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"], display: "swap" });
 
-const jetbrainsMono = JetBrains_Mono({
-  variable: "--font-mono",
-  subsets: ["latin"],
-});
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL;
+const DESCRIPTION =
+  "Five well-known trading strategies, tested on 15 ETFs over almost two decades with realistic costs and fixed " +
+  "pass/fail rules. See which ones survive.";
 
 export const metadata: Metadata = {
-  title: "Systematic Alpha Research Lab | 20-Year Quant Research",
-  description: "Testing 5 Quantitative Alpha Signals on 15 ETFs across 20 Years of Yahoo Finance Market Data",
+  metadataBase: SITE_URL ? new URL(SITE_URL) : undefined,
+  title: {
+    default: "Systematic Alpha Lab — Do simple trading rules survive reality?",
+    template: "%s · Systematic Alpha Lab",
+  },
+  description: DESCRIPTION,
+  openGraph: {
+    title: "Systematic Alpha Lab",
+    description: DESCRIPTION,
+    type: "website",
+  },
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = {
+  themeColor: "#070b14",
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const { meta } = getLabResults();
   return (
-    <html lang="en" className="dark">
-      <body
-        className={`${inter.variable} ${jetbrainsMono.variable} antialiased bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between font-sans`}
-      >
-        <div>
-          <Navbar />
-          <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-            {children}
-          </main>
-        </div>
-        <Footer />
+    <html lang="en" className={`${inter.variable} ${jetbrains.variable}`}>
+      <body className="flex min-h-dvh flex-col font-sans antialiased">
+        <a
+          href="#main"
+          className="sr-only z-50 rounded-lg bg-accent px-3 py-2 font-medium text-canvas focus:not-sr-only focus:fixed focus:left-4 focus:top-3"
+        >
+          Skip to content
+        </a>
+        <SiteHeader />
+        <main id="main" className="mx-auto w-full max-w-6xl flex-1 overflow-x-clip px-4 pt-8 sm:px-6 sm:pt-12">
+          {children}
+        </main>
+        <SiteFooter dataEnd={meta.data_end} />
       </body>
     </html>
   );

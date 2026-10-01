@@ -73,8 +73,8 @@ STRATEGIES: dict[str, StrategySpec] = {
             key="Ensemble",
             name="Equal-Weight Ensemble",
             family="Diversified blend",
-            summary="Split the money equally across the four strategies above.",
-            rule="Average the target weights of the four strategies above; any unallocated remainder is held in cash.",
+            summary="Split the money equally across the other four strategies.",
+            rule="Average the target weights of the other four strategies; any unallocated remainder is held in cash.",
             hypothesis="Signals that fail at different times diversify each other, so the blend "
             "should be more stable than any single component.",
             fn=None,
