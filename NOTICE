@@ -1,0 +1,6 @@
+Third-party data
+
+The MIT license in LICENSE covers the source code and documentation in this
+repository. The price files under research/data/raw/ were downloaded from
+Yahoo Finance (see research/data/metadata/provenance.json) and are not covered
+by it; they remain subject to their provider's terms.
